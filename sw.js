@@ -1,6 +1,6 @@
 /* Keeps a copy of the app on the device so it opens without a connection.
    Change VERSION whenever any file changes, and phones pick up the update the next time they open the app. */
-const VERSION = '2';
+const VERSION = '3';
 const CACHE = 'habit-tracker-' + VERSION;
 const FILES = ['./', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png'];
 

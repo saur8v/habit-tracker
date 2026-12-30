@@ -21,6 +21,7 @@ const dayNo = (d = new Date()) => Math.round(Date.UTC(d.getFullYear(), d.getMont
 const iso = (n) => new Date(n * 864e5).toISOString().slice(0, 10);
 const fromIso = (s) => Math.round(Date.parse(s + 'T00:00:00Z') / 864e5);
 const dow = (n) => (((n + 3) % 7) + 7) % 7;
+const monday = (n) => n - dow(n);
 const parts = (n) => { const d = new Date(n * 864e5); return { y: d.getUTCFullYear(), m: d.getUTCMonth(), d: d.getUTCDate() }; };
 const nice = (n) => { const p = parts(n); return `${p.d} ${MO[p.m]}${p.y === parts(dayNo()).y ? '' : ' ' + p.y}`; };
 
@@ -126,11 +127,11 @@ function dayWords(n) {
 const streakText = (h, n) => { const s = streak(h, n); return s ? `${s} day streak` : 'No streak yet'; };
 function viewToday() {
   if (!active().length && !dueOn(day).length) return data.habits.length ? viewNoHabits() : viewFirstRun();
-  const end = day < today - 6 ? day + 3 : today, list = dueOn(day), [a, b] = tally(day), [w1, w2] = dayWords(day);
+  const end = monday(day) + 6, list = dueOn(day), [a, b] = tally(day), [w1, w2] = dayWords(day);
   let strip = '';
   for (let n = end - 6; n <= end; n++) {
-    const [x, y] = tally(n), p = parts(n);
-    strip += `<button class="press" data-act="day" data-n="${n}" aria-pressed="${n === day}" aria-label="${WDL[dow(n)]} ${p.d} ${MO[p.m]}, ${y ? `${x} of ${y} done` : 'nothing due'}">${WD[dow(n)]}<span class="num"><svg viewBox="0 0 34 34" aria-hidden="true"><circle class="t" cx="17" cy="17" r="15.4"/><circle class="f" cx="17" cy="17" r="15.4" stroke-dasharray="${arc(15.4, x, y)}" ${x ? '' : 'stroke-opacity="0"'}/></svg>${p.d}</span></button>`;
+    const later = n > today, [x, y] = later ? [0, 0] : tally(n), p = parts(n);
+    strip += `<button class="press" data-act="day" data-n="${n}" ${later ? 'disabled' : ''} aria-pressed="${n === day}" aria-label="${WDL[dow(n)]} ${p.d} ${MO[p.m]}, ${later ? 'not yet' : y ? `${x} of ${y} done` : 'nothing due'}">${WD[dow(n)]}<span class="num"><svg viewBox="0 0 34 34" aria-hidden="true"><circle class="t" cx="17" cy="17" r="15.4"/><circle class="f" cx="17" cy="17" r="15.4" stroke-dasharray="${arc(15.4, x, y)}" ${x ? '' : 'stroke-opacity="0"'}/></svg>${p.d}</span></button>`;
   }
   return `<header><h1 tabindex="-1">${dayTitle(day)}</h1><p class="sub">${day >= today - 1 ? WDL[dow(day)] + ', ' : ''}${nice(day)}</p></header>
 <div class="strip">${strip}</div>
@@ -187,7 +188,7 @@ function moveHabit(from, to) {
 const mix = (p) => (p ? `color-mix(in srgb, var(--accent) ${p}%, #1A1A1D)` : '#2C2C31');
 const level = (a, b) => { const r = a / b; return r === 1 ? 100 : r > 0.75 ? 64 : r > 0.5 ? 40 : r > 0 ? 20 : 0; };
 function span() {
-  if (mode === 'week') { const b = today - back * 7; return [b - 6, b, b]; }
+  if (mode === 'week') { const a = monday(today) - back * 7; return [a, Math.min(a + 6, today), a + 6]; }
   const p = parts(today), a = dayNo(new Date(p.y, p.m - back, 1)), z = dayNo(new Date(p.y, p.m - back + 1, 0));
   return [a, Math.min(z, today), z];
 }
@@ -204,26 +205,29 @@ function viewInsights() {
   let line;
   if (week) {
     const [px, py] = range(a - 7, a - 1), now = Math.round((x / y) * 100), was = Math.round((px / py) * 100);
-    line = (back ? 'done that week' : 'done in the last 7 days') + (y && py ? `,<br>${now === was ? 'same as' : now > was ? `up from ${was}%` : `down from ${was}%`} the week before` : `,<br>${x} of ${plural(y, 'tick')}`);
+    /* On a Monday there is nothing fair to compare yet. */
+    line = (back ? 'done that week' : 'done so far this week') + (y && py && (back || b > a) ? `,<br>${now === was ? 'same as' : now > was ? `up from ${was}%` : `down from ${was}%`} ${back ? 'the week before' : 'last week'}` : `,<br>${x} of ${plural(y, 'tick')}`);
   } else line = `done in ${MO[p.m]},<br>${x} of ${plural(y, 'tick')}${back ? '' : ' so far'}`;
-  const title = week ? (parts(a).m === parts(b).m ? `${parts(a).d} to ${nice(b)}` : `${nice(a)} to ${nice(b)}`) : `${MO[p.m]} ${p.y}`;
+  const title = week ? (parts(a).m === parts(z).m ? `${parts(a).d} to ${nice(z)}` : `${nice(a)} to ${nice(z)}`) : `${MO[p.m]} ${p.y}`;
   const pager = `<div class="pager"><button data-act="page" data-d="1" aria-label="Earlier" ${a <= start ? 'disabled' : ''}><svg viewBox="0 0 9 16" aria-hidden="true"><path d="M8 1 1 8l7 7"/></svg></button><b>${title}</b><button data-act="page" data-d="-1" aria-label="Later" ${back ? '' : 'disabled'}><svg viewBox="0 0 9 16" aria-hidden="true"><path d="m1 1 7 7-7 7"/></svg></button></div>`;
   return `${head}<div class="seg ${mode}"><button data-act="mode" data-m="week" aria-pressed="${week}">Week</button><button data-act="mode" data-m="month" aria-pressed="${!week}">Month</button></div>
 <div class="big"><b class="num">${pc(x, y)}</b><p class="sub">${line}</p></div>
-<section class="card chart">${pager}${week ? weekChart(a, b) : monthChart(a, z)}<div id="detail">${detail(picked)}</div>${week ? '' : `<div class="legend">None${[0, 20, 40, 64, 100].map((q) => `<i style="background:${mix(q)}"></i>`).join('')}All done</div>`}</section>
-<section>${week ? weekRows(shown, a, b) : monthRows(shown, a, b)}</section>`;
+<section class="card chart">${pager}${week ? weekChart(a, z) : monthChart(a, z)}<div id="detail">${detail(picked)}</div>${week ? '' : `<div class="legend">None${[0, 20, 40, 64, 100].map((q) => `<i style="background:${mix(q)}"></i>`).join('')}All done</div>`}</section>
+<section>${week ? weekRows(shown, a, b, z) : monthRows(shown, a, b)}</section>`;
 }
 function weekChart(a, b) {
-  const t = []; for (let n = a; n <= b; n++) t.push([n, ...tally(n)]);
+  const t = []; for (let n = a; n <= b; n++) t.push([n, ...(n > today ? [0, 0] : tally(n))]);
   const top = Math.max(1, ...t.map((r) => r[2])), u = 126 / top;
-  return `<div class="bars">${t.map(([n, x, y]) => `<button class="press" data-act="pick" data-n="${n}" aria-pressed="${n === picked}" aria-label="${WDL[dow(n)]} ${parts(n).d}, ${y ? `${x} of ${y} done` : 'nothing due'}"><em class="num">${y ? x : '–'}</em><span class="col"><span style="height:${y * u}px"><i style="height:${x * u}px"></i></span></span>${WD[dow(n)]}</button>`).join('')}</div>`;
+  return `<div class="bars">${t.map(([n, x, y]) => `<button class="press" data-act="pick" data-n="${n}" ${n > today ? 'disabled' : ''} aria-pressed="${n === picked}" aria-label="${WDL[dow(n)]} ${parts(n).d}, ${n > today ? 'not yet' : y ? `${x} of ${y} done` : 'nothing due'}"><em class="num">${n > today ? '&nbsp;' : y ? x : '–'}</em><span class="col"><span style="height:${y * u}px"><i style="height:${x * u}px"></i></span></span>${WD[dow(n)]}</button>`).join('')}</div>`;
 }
-function weekRows(list, a, b) {
+function weekRows(list, a, b, z) {
   if (!list.length) return '';
   const rows = list.map((h) => ({ h, r: habitRange(h, a, b) }));
-  const low = rows.filter((q) => q.r[1] >= 4).sort((p, q) => p.r[0] / p.r[1] - q.r[0] / q.r[1])[0];
+  /* A habit still open today isn't slipping yet, so today only counts here once it is ticked. */
+  const past = rows.map(({ h }) => ({ h, r: habitRange(h, a, b === today && !ticked(h, today) ? b - 1 : b) }));
+  const low = past.filter((q) => q.r[1] >= 3).sort((p, q) => p.r[0] / p.r[1] - q.r[0] / q.r[1])[0];
   const title = rows.every((q) => q.r[0] === q.r[1]) ? 'Nothing missed' : low && low.r[0] / low.r[1] < 0.6 ? `${low.h.name} ${back ? 'slipped' : 'is slipping'}` : 'Habit by habit';
-  return `<h2 style="margin-bottom:6px">${esc(title)}</h2>${rows.map(({ h, r }) => { let s = ''; for (let n = a; n <= b; n++) s += `<i class="${ticked(h, n) ? 'd' : due(h, n) ? 'm' : ''}"></i>`; return `<div class="weekrow"><span>${esc(h.name)}</span><span class="sq" role="img" aria-label="${r[0]} of ${plural(r[1], 'day')}">${s}</span><b class="num" aria-hidden="true">${r[0]}/${r[1]}</b></div>`; }).join('')}`;
+  return `<h2 style="margin-bottom:6px">${esc(title)}</h2>${rows.map(({ h, r }) => { let s = ''; for (let n = a; n <= z; n++) s += `<i class="${n > today ? 'f' : ticked(h, n) ? 'd' : due(h, n) ? 'm' : ''}"></i>`; return `<div class="weekrow"><span>${esc(h.name)}</span><span class="sq" role="img" aria-label="${r[0]} of ${plural(r[1], 'day')}">${s}</span><b class="num" aria-hidden="true">${r[0]}/${r[1]}</b></div>`; }).join('')}`;
 }
 function monthChart(a, z) {
   let c = WD.map((w) => `<span>${w}</span>`).join('') + '<span></span>'.repeat(dow(a));
