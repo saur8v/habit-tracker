@@ -783,8 +783,12 @@ addEventListener('storage', (e) => { if (e.key === KEY) { load(); if (!sheet) re
 load(); render();
 if (loadProblem) toast("Your saved habits couldn't be read. Import your last backup to get them back.");
 if ('serviceWorker' in navigator) {
-  /* When an update arrives while the app is open, switch to it straight away. */
-  if (navigator.serviceWorker.controller) navigator.serviceWorker.addEventListener('controllerchange', () => { if (!sheet && !g) location.reload(); }, { once: true });
-  navigator.serviceWorker.register('sw.js').catch(() => {});
+  /* An update is only switched to while nobody has touched the screen yet. Otherwise it is there at the next start. */
+  let touched = false;
+  addEventListener('pointerdown', () => { touched = true; }, { once: true, capture: true });
+  if (navigator.serviceWorker.controller) navigator.serviceWorker.addEventListener('controllerchange', () => { if (!touched && !sheet) location.reload(); }, { once: true });
+  /* Looking for an update waits until the first screen is up. */
+  const look = () => setTimeout(() => navigator.serviceWorker.register('sw.js').catch(() => {}), navigator.serviceWorker.controller ? 1500 : 0);
+  if (document.readyState === 'complete') look(); else addEventListener('load', look, { once: true });
 }
 }
