@@ -17,6 +17,7 @@ It works offline after the first open.
 - **Today:** tick habits off, and swipe or tap a day to fix one you forgot
 - **Habits:** add, rename, reorder, choose which days count, and remove without losing history
 - **Insights:** week bars, month calendar, streaks, and completion for each habit
+- **Goals:** weekly, monthly and yearly goals that follow a habit, count to a number, or just get finished, with a look back when each one ends
 - **Backup:** export everything to a file and import it on another phone
 
 ## Working on it
