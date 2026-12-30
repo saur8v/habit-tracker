@@ -113,12 +113,9 @@ function render(top) {
 
 /* ---------- Today ---------- */
 const arc = (r, a, b) => { const c = 2 * Math.PI * r; return `${b ? ((a / b) * c).toFixed(1) : 0} ${(c + 1).toFixed(1)}`; };
-function ringSvg(list, n) {
-  const c = 2 * Math.PI * 61, k = list.length;
-  if (!k) return '<circle cx="70" cy="70" r="61"/>';
-  const gap = k === 1 ? 0 : k > 14 ? 3 : 7, len = c / k - gap;
-  return list.map((h, i) => `<circle cx="70" cy="70" r="61" class="${ticked(h, n) ? 'on' : ''}" stroke-dasharray="${len.toFixed(2)} ${(c - len).toFixed(2)}" transform="rotate(${(-90 + (i * 360) / k + (gap / c) * 180).toFixed(2)} 70 70)"/>`).join('');
-}
+/* One loop: a dim track with a rounded arc on top. While anything is left, the arc stops short enough that its round ends don't meet. */
+function ringDash(a, b) { const c = 2 * Math.PI * 59; return a >= b ? `${c.toFixed(1)} 0.1` : `${Math.min((a / b) * c, c - 30).toFixed(1)} ${c.toFixed(1)}`; }
+const ringSvg = (a, b) => `<circle class="t" cx="70" cy="70" r="59"/><circle class="f" cx="70" cy="70" r="59" stroke-dasharray="${ringDash(a, b || 1)}" stroke-opacity="${a ? 1 : 0}"/>`;
 const dayTitle = (n) => (n === today ? 'Today' : n === today - 1 ? 'Yesterday' : WDL[dow(n)]);
 function dayWords(n) {
   const list = dueOn(n), left = list.filter((h) => !ticked(h, n)).map((h) => h.name), k = left.length;
@@ -137,7 +134,7 @@ function viewToday() {
   }
   return `<header><h1 tabindex="-1">${dayTitle(day)}</h1><p class="sub">${day >= today - 1 ? WDL[dow(day)] + ', ' : ''}${nice(day)}</p></header>
 <div class="strip">${strip}</div>
-<div id="swipe"><section class="ringrow"><div class="ring num"><svg viewBox="0 0 140 140" aria-hidden="true">${ringSvg(list, day)}</svg><div><b id="done">${a}</b><small>/${b}</small></div></div><div aria-live="polite"><h2 id="w1">${w1}</h2><p class="sub" id="w2">${esc(w2)}</p></div></section>
+<div id="swipe"><section class="ringrow"><div class="ring num ${b > 9 ? 'many' : ''}"><svg viewBox="0 0 140 140" aria-hidden="true">${ringSvg(a, b)}</svg><div><b id="done">${a}</b><small>/${b}</small></div></div><div aria-live="polite"><h2 id="w1">${w1}</h2><p class="sub" id="w2">${esc(w2)}</p></div></section>
 <div class="rows">${list.map((h) => `<button class="row press" data-act="tick" data-id="${h.id}" aria-pressed="${ticked(h, day)}"><span class="two"><b>${esc(h.name)}</b><i class="num">${streakText(h, day)}</i></span><span class="tick"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.6 6.5 12 13 4.6"/></svg></span></button>`).join('')}</div></div>`;
 }
 function tick(id) {
@@ -148,7 +145,7 @@ function tick(id) {
   if (!due(h, day)) { render(); return; }
   const list = dueOn(day), [a, b] = tally(day), [w1, w2] = dayWords(day);
   $$('.row').forEach((r, i) => { r.setAttribute('aria-pressed', ticked(list[i], day)); $('i', r).textContent = streakText(list[i], day); });
-  $$('.ring circle').forEach((c, i) => c.classList.toggle('on', ticked(list[i], day)));
+  const loop = $('.ring .f'); loop.setAttribute('stroke-dasharray', ringDash(a, b)); loop.setAttribute('stroke-opacity', a ? 1 : 0);
   $('#done').textContent = a; $('#w1').textContent = w1; $('#w2').textContent = w2;
   const s = $(`.strip [data-n="${day}"]`);
   if (s) { const f = $('.f', s), p = parts(day); f.setAttribute('stroke-dasharray', arc(15.4, a, b)); f.setAttribute('stroke-opacity', a ? 1 : 0); s.setAttribute('aria-label', `${WDL[dow(day)]} ${p.d} ${MO[p.m]}, ${a} of ${b} done`); }
@@ -477,5 +474,9 @@ addEventListener('storage', (e) => { if (e.key === KEY) { load(); if (!sheet) re
 
 load(); render();
 if (loadProblem) toast("Your saved habits couldn't be read. Import your last backup to get them back.");
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator) {
+  /* When an update arrives while the app is open, switch to it straight away. */
+  if (navigator.serviceWorker.controller) navigator.serviceWorker.addEventListener('controllerchange', () => { if (!sheet && !g) location.reload(); }, { once: true });
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
 }
